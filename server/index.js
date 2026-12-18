@@ -2,7 +2,7 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildDashboardSummary, filterRecords, loadCleanedDataset } from './usageData.js';
+import { getUsageResponsePayload, loadCleanedDataset } from './usageData.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -17,25 +17,7 @@ export function createApp({ datasetPath = path.join(ROOT_DIR, 'data', 'service-u
   });
 
   app.get('/api/usage', (req, res) => {
-    const { service = '', from = '', to = '', search = '' } = req.query;
-    const filteredRecords = filterRecords(cleaned.records, {
-      service: String(service),
-      from: String(from),
-      to: String(to),
-      search: String(search),
-    });
-
-    const summary = buildDashboardSummary(filteredRecords, cleaned.records);
-
-    res.json({
-      ...summary,
-      records: filteredRecords,
-      dataQuality: {
-        stats: cleaned.stats,
-        issues: cleaned.qualityIssues,
-        quarantined: cleaned.quarantined,
-      },
-    });
+    res.json(getUsageResponsePayload(cleaned, req.query));
   });
 
   const distDir = path.join(ROOT_DIR, 'dist');

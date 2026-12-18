@@ -8,6 +8,8 @@ import {
   loadCleanedDataset,
 } from '../server/usageData.js';
 import { createApp } from '../server/index.js';
+import healthHandler from '../api/health.js';
+import usageHandler from '../api/usage.js';
 
 test('cleanUsageRecords deduplicates exact rows, handles negative cost, preserves null p95, quarantines collisions, and sorts chronologically', () => {
   const raw = [
@@ -98,4 +100,32 @@ test('GET /api/usage serves filtered KPIs, daily series, and quality audit over 
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+test('Vercel serverless handlers /api/health and /api/usage return 200 and filtered payload', () => {
+  const createMockRes = () => {
+    const out = { statusCode: 0, body: null };
+    return {
+      out,
+      status(code) {
+        out.statusCode = code;
+        return this;
+      },
+      json(payload) {
+        out.body = payload;
+        return this;
+      },
+    };
+  };
+
+  const healthRes = createMockRes();
+  healthHandler({}, healthRes);
+  assert.equal(healthRes.out.statusCode, 200);
+  assert.deepEqual(healthRes.out.body, { ok: true, records: 239 });
+
+  const usageRes = createMockRes();
+  usageHandler({ query: { service: 'search', from: '2026-10-25', to: '2026-10-30' } }, usageRes);
+  assert.equal(usageRes.out.statusCode, 200);
+  assert.equal(usageRes.out.body.records.length, 6);
+  assert.equal(usageRes.out.body.serviceSummaries[0].service, 'search');
 });

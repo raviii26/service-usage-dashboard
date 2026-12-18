@@ -1,5 +1,7 @@
 import fs from 'node:fs';
-import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const DEFAULT_DATASET_PATH = fileURLToPath(new URL('../data/service-usage.json', import.meta.url));
 
 /**
  * Clean raw service-usage records and collect an audit trail of rough edges handled.
@@ -436,10 +438,37 @@ export function buildDashboardSummary(filteredRecords, allCleanRecords) {
 }
 
 /**
+ * Build the complete `/api/usage` JSON payload for a cleaned dataset and query params.
+ * @param {{ records: Array<object>, qualityIssues: Array<object>, quarantined: Array<object>, stats: object }} cleaned
+ * @param {{ service?: string, from?: string, to?: string, search?: string }} [query]
+ */
+export function getUsageResponsePayload(cleaned, query = {}) {
+  const { service = '', from = '', to = '', search = '' } = query;
+  const filteredRecords = filterRecords(cleaned.records, {
+    service: String(service),
+    from: String(from),
+    to: String(to),
+    search: String(search),
+  });
+
+  const summary = buildDashboardSummary(filteredRecords, cleaned.records);
+
+  return {
+    ...summary,
+    records: filteredRecords,
+    dataQuality: {
+      stats: cleaned.stats,
+      issues: cleaned.qualityIssues,
+      quarantined: cleaned.quarantined,
+    },
+  };
+}
+
+/**
  * Load and clean dataset from disk.
  * @param {string} [filePath]
  */
-export function loadCleanedDataset(filePath = path.resolve(process.cwd(), 'data/service-usage.json')) {
+export function loadCleanedDataset(filePath = DEFAULT_DATASET_PATH) {
   const rawJson = fs.readFileSync(filePath, 'utf8');
   const parsed = JSON.parse(rawJson);
   return cleanUsageRecords(parsed);
